@@ -1,0 +1,72 @@
+clear all
+close all
+Str = fileread('C:\Qt\build-ControllerUI-Desktop_Qt_5_15_2_MinGW_64_bit-Profile\log2025-09-21-10-03-01-973.txt');
+CStr = strsplit(Str, '\n');
+matrix = [];
+for i = 1:length(CStr) 
+    nums = strsplit(CStr{i}, ' '); 
+    row = []; 
+    for j = 1:length(nums) 
+        num = str2num(nums{j}); 
+        row = [row num]; 
+    end 
+    matrix = [matrix; row]; 
+end %разбираем лог файл на двумерную матрицу 1231x4
+
+for i = 2:length(matrix) %время хранится в инкрементальном виде, то есть в
+    matrix(i,3) = matrix(i,3)+matrix(i-1,3); %виде промежутков. для полу-
+end                      %чения реального времени следует их просуммировать
+x_real=matrix(:,3)
+y_real=matrix(:,1)
+z_real=matrix(:,4)
+
+x = 0:1:x_real(length(x_real)); %наши данные содержат различные временные
+y = 1:1:length(x);              %интервалы по x. чтоб это исправить, можно
+z = 1:1:length(x);
+j=2;                            %произвести кусочно-линейную
+for i = 1:length(x)             %интерполяцию и привести данные к виду, 
+    while x_real(j)<x(i) && j<=length(x_real) % где промежуток между изме-
+        j=j+1                   %рениями одинаков.
+    end
+    dx=x_real(j)-x_real(j-1);
+    dy=y_real(j)-y_real(j-1);
+    dz=z_real(j)-z_real(j-1);
+    dt=x(i)-x_real(j-1);
+    y(i)=y_real(j-1)+dy*dt/dx;
+    z(i)=z_real(j-1)+dz*dt/dx;
+end
+
+figure %график производной
+hold on, grid on 
+velocity = diff(y);
+plot(x(2:end),velocity)
+
+figure %теперь можно рисовать график. нарисуем отинтерполированный и реа-
+hold on, grid on %льный графики
+plot(x,y)
+plot(x_real,y_real)
+
+y_filtered = lowpass(y, 0.02);
+plot(x,y_filtered) %фильтрованный lowpass график
+f=1 * 0.02 * 2 * pi
+lp_filter = tf(1,[1/f 1]);
+result = lsim(lp_filter, y, x)
+plot(x,result) %и фильтрованный lsim график
+figure
+bode(lp_filter)
+
+figure
+plot(x,y_filtered);
+plot(x,z);
+speed = diff(y_filtered);
+accel = diff(speed);
+y_filtered = y_filtered(3:end);
+z = z(3:end);
+speed = speed(2:end);
+S=[]
+for i = 1:length(z)
+    row = [z(i) speed(i) y_filtered(i)]
+    S = [S; row]
+end
+S=pinv(S);
+P=S * (accel')

@@ -1,0 +1,48 @@
+clear all
+close all
+Str = fileread('C:\Qt\build-ControllerUI-Desktop_Qt_5_15_2_MinGW_64_bit-Profile\log2025-09-22-22-06-21-627.txt');
+CStr = strsplit(Str, '\n');
+matrix = [];
+for i = 1:length(CStr) 
+    nums = strsplit(CStr{i}, ' '); 
+    row = []; 
+    for j = 1:length(nums) 
+        num = str2num(nums{j}); 
+        row = [row num]; 
+    end 
+    matrix = [matrix; row]; 
+end %разбираем лог файл на двумерную матрицу 1231x4
+
+for i = 2:length(matrix) %время хранится в инкрементальном виде, то есть в
+    matrix(i,3) = matrix(i,3)+matrix(i-1,3); %виде промежутков. для полу-
+end                      %чения реального времени следует их просуммировать
+x_real=matrix(:,3)
+y_real=matrix(:,1)
+z_real=matrix(:,2)
+
+x = 0:1:x_real(length(x_real)); %наши данные содержат различные временные
+y = 1:1:length(x);              %интервалы по x. чтоб это исправить, можно
+z = 1:1:length(x);
+j=2;                            %произвести кусочно-линейную
+for i = 1:length(x)             %интерполяцию и привести данные к виду, 
+    while x_real(j)<x(i) && j<=length(x_real) % где промежуток между изме-
+        j=j+1                   %рениями одинаков.
+    end
+    dx=x_real(j)-x_real(j-1);
+    dy=y_real(j)-y_real(j-1);
+    dz=z_real(j)-z_real(j-1);
+    dt=x(i)-x_real(j-1);
+    y(i)=y_real(j-1)+dy*dt/dx;
+    z(i)=z_real(j-1)+dz*dt/dx;
+end
+
+E=0;
+for i = 1:length(x)
+    E=E+(z(i)-y(i))^2;
+end
+E=sqrt(E/length(x))
+
+figure
+hold on, grid on
+plot(x,y)
+plot(x,z)

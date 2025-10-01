@@ -1,0 +1,10 @@
+kp=37
+ki=0.6
+kd=294
+N=0.159
+D=tf([kd 0], [1/N 1])
+P=tf(kp, 1)
+I = tf (ki, [1 0])
+tfpid = P + I + D
+tfpidss = ss(tfpid)
+tfpidssd = c2d(tfpidss, 1/50)
